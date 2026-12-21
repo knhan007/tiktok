@@ -360,10 +360,42 @@
     }
     .type-row select {
       width: auto;
-      min-width: 145px;
+      min-width: 140px;
       padding: 7px 10px;
       font-size: 12.5px;
       font-weight: 700;
+    }
+    .date-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .date-filter-row .df-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .date-filter-row input[type="date"] {
+      width: auto;
+      flex: 1 1 135px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      min-height: 34px;
+      color-scheme: dark;
+    }
+    .date-filter-row input[type="number"] {
+      width: 112px;
+      flex: 0 0 112px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      min-height: 34px;
     }
 
     /* Result Cards */
@@ -519,7 +551,7 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-dot" id="statusDot"></span>
-        <span>TIKTOK CMT CHECKER</span>
+        <span>TIKTOK CMT CHECKER <small style="color:#79c0ff;font-weight:700;font-size:11px;">v2.1</small></span>
       </div>
       <div class="user-badge" id="userBadge">User mục tiêu: (Tự nhận diện)</div>
     </div>
@@ -664,6 +696,13 @@
           </div>
         </div>
 
+        <div class="date-filter-row">
+          <span class="df-label">📅 Lọc ngày cmt:</span>
+          <input type="number" id="inpFilterDay" min="1" max="31" placeholder="Ngày (vd: 21)" inputmode="numeric" />
+          <input type="date" id="inpFilterDate" title="Chọn ngày cụ thể" />
+          <button class="btn btn-sm" id="btnClearDate" type="button" title="Bỏ lọc ngày">✕ Xóa ngày</button>
+        </div>
+
         <div id="resultsWrap" class="results-list">
           <div class="empty-state">Dán link TikTok và bấm <b>Check</b> để bắt đầu.</div>
         </div>
@@ -700,6 +739,8 @@
       rawLogs: [],
       activeFilter: "ALL",
       activeType: "ALL",
+      filterDate: "",
+      filterDay: "",
       targetProfile: null,
       manualTargetKw: "",
       cookies: [],
@@ -928,6 +969,41 @@
       return true;
     }
 
+    function getCommentDateParts(r) {
+      if (r.cmt_date && /^\d{4}-\d{2}-\d{2}$/.test(r.cmt_date)) {
+        const [yy, mm, dd] = r.cmt_date.split("-");
+        return { iso: r.cmt_date, day: parseInt(dd, 10), month: parseInt(mm, 10), year: parseInt(yy, 10) };
+      }
+      // Fallback: parse "Cmt: DD/MM" from time_summary (for older backends)
+      const m = String(r.time_summary || "").match(/Cmt:\s*(\d{1,2})\/(\d{1,2})/i);
+      if (m) {
+        return { iso: "", day: parseInt(m[1], 10), month: parseInt(m[2], 10), year: null };
+      }
+      return null;
+    }
+
+    function matchesDateFilter(r) {
+      const fDate = (state.filterDate || "").trim();
+      const fDay = (state.filterDay || "").trim();
+      if (!fDate && !fDay) return true;
+      if (r.status === "DEAD") return false;
+
+      const parts = getCommentDateParts(r);
+      if (!parts) return false;
+
+      if (fDate) {
+        if (parts.iso) return parts.iso === fDate;
+        const [, mm, dd] = fDate.split("-");
+        return parts.day === parseInt(dd, 10) && parts.month === parseInt(mm, 10);
+      }
+      if (fDay) {
+        const targetDay = parseInt(fDay, 10);
+        if (Number.isNaN(targetDay) || targetDay < 1 || targetDay > 31) return true;
+        return parts.day === targetDay;
+      }
+      return true;
+    }
+
     function formatPair(r) {
       const name = cleanSingleLine(r.user_name);
       const content = cleanSingleLine(r.content);
@@ -943,11 +1019,11 @@
         c[r.status] = (c[r.status] || 0) + 1;
         if (r.status === "VALID") {
           if (r.is_reply) c.VALID_REPLY++; else c.VALID_ROOT++;
-          if (matchesTypeFilter(r)) {
+          if (matchesTypeFilter(r) && matchesDateFilter(r)) {
             fValid++;
             if (formatPair(r)) fPairs++;
           }
-        } else if (r.status === "INVALID" && matchesTypeFilter(r)) {
+        } else if (r.status === "INVALID" && matchesTypeFilter(r) && matchesDateFilter(r)) {
           fInvalid++;
         }
       }
@@ -994,6 +1070,7 @@
       const filtered = state.results.filter((r) => {
         if (r.status === "SKIPPED_USER") return false;
         if (!matchesTypeFilter(r)) return false;
+        if (!matchesDateFilter(r)) return false;
         return state.activeFilter === "ALL" || r.status === state.activeFilter;
       });
 
@@ -1013,6 +1090,7 @@
           ? (r.is_reply ? `<span class="badge b-reply">REPLY</span>` : `<span class="badge b-root">CMT GỐC</span>`)
           : "";
         const srcBadge = r.source ? `<span class="badge b-src">${escHtml(r.source)}</span>` : "";
+        const dateBadge = r.cmt_date_vn ? `<span class="badge b-src">📅 ${escHtml(r.cmt_date_vn)}</span>` : "";
 
         const userName = cleanSingleLine(r.user_name);
         const content = cleanSingleLine(r.content);
@@ -1021,7 +1099,7 @@
         return `
           <article class="res-card ${escHtml(r.status)}">
             <div class="res-top">
-              <div class="badges">${stBadge}${typeBadge}${srcBadge}</div>
+              <div class="badges">${stBadge}${typeBadge}${dateBadge}${srcBadge}</div>
             </div>
             <a class="res-link" href="${escHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escHtml(r.url)}</a>
             ${timeText ? `<div class="${timeCls}">${escHtml(timeText)}</div>` : ""}
@@ -1187,7 +1265,7 @@
 
     function getExportLines(status) {
       const ordered = state.results
-        .filter((r) => r.status === status && (status === "DEAD" || matchesTypeFilter(r)))
+        .filter((r) => r.status === status && (status === "DEAD" || (matchesTypeFilter(r) && matchesDateFilter(r))))
         .sort((a, b) => a.idx - b.idx);
       const copyPair = $("chkCopyPair").checked;
       const copyTime = $("chkCopyTime").checked;
@@ -1318,6 +1396,37 @@
       renderResults();
     });
 
+    $("inpFilterDay").addEventListener("input", () => {
+      const val = $("inpFilterDay").value.trim();
+      state.filterDay = val;
+      if (val) {
+        state.filterDate = "";
+        $("inpFilterDate").value = "";
+      }
+      updateStats();
+      renderResults();
+    });
+
+    $("inpFilterDate").addEventListener("change", () => {
+      const val = $("inpFilterDate").value.trim();
+      state.filterDate = val;
+      if (val) {
+        state.filterDay = "";
+        $("inpFilterDay").value = "";
+      }
+      updateStats();
+      renderResults();
+    });
+
+    $("btnClearDate").addEventListener("click", () => {
+      state.filterDate = "";
+      state.filterDay = "";
+      $("inpFilterDate").value = "";
+      $("inpFilterDay").value = "";
+      updateStats();
+      renderResults();
+    });
+
     $("chkOnlyUser").addEventListener("change", () => applyUserFilterAndRefresh(true));
     $("chkShowCmt").addEventListener("change", () => renderResults());
 
@@ -1327,7 +1436,7 @@
     });
     $("btnCopyPairs").addEventListener("click", () => {
       const items = state.results
-        .filter((r) => r.status === "VALID" && matchesTypeFilter(r))
+        .filter((r) => r.status === "VALID" && matchesTypeFilter(r) && matchesDateFilter(r))
         .sort((a, b) => a.idx - b.idx)
         .map(formatPair)
         .filter(Boolean);
