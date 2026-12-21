@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+
+VN_TZ = timezone(timedelta(hours=7))
 import json
 import queue
 import random
@@ -510,9 +512,24 @@ class TikTokCommentCheckerEngine:
         if ts is None:
             return "?"
         try:
-            return datetime.fromtimestamp(ts).strftime("%d/%m %H:%M")
+            return datetime.fromtimestamp(ts, tz=VN_TZ).strftime("%d/%m %H:%M")
         except Exception:
             return "?"
+
+    @staticmethod
+    def _format_cmt_date_fields(cmt_ts):
+        if cmt_ts is None:
+            return {"cmt_ts": None, "cmt_date": "", "cmt_date_vn": "", "cmt_day": None}
+        try:
+            dt = datetime.fromtimestamp(cmt_ts, tz=VN_TZ)
+            return {
+                "cmt_ts": cmt_ts,
+                "cmt_date": dt.strftime("%Y-%m-%d"),
+                "cmt_date_vn": dt.strftime("%d/%m/%Y"),
+                "cmt_day": dt.day,
+            }
+        except Exception:
+            return {"cmt_ts": None, "cmt_date": "", "cmt_date_vn": "", "cmt_day": None}
 
     @staticmethod
     def _format_duration(diff_seconds):
@@ -1205,6 +1222,7 @@ class TikTokCommentCheckerEngine:
             "reason": reason,
             "time_summary": time_summary,
             "diff_hours": diff_hours,
+            **self._format_cmt_date_fields(cmt_ts),
             "source": source_tag,
         }
 
@@ -1245,6 +1263,7 @@ class TikTokCommentCheckerEngine:
                 "reason": reason,
                 "time_summary": time_summary,
                 "diff_hours": diff_hours,
+                **self._format_cmt_date_fields(meta.get("cmt_ts")),
                 "source": "SSR",
             }
 
@@ -1802,6 +1821,7 @@ class TikTokCommentCheckerEngine:
                     "reason": reason,
                     "time_summary": time_summary,
                     "diff_hours": diff_hours,
+                    **self._format_cmt_date_fields(cmt_ts),
                     "source": f"API-{fetch_mode}",
                 }
                 best_by_pos[pos] = (priority, rec)
