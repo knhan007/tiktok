@@ -174,10 +174,20 @@ if os.path.isdir(STATIC_DIR):
 
 @app.get("/")
 def serve_index():
-    index_path = os.path.join(STATIC_DIR, "index.html")
-    if os.path.isfile(index_path):
-        return FileResponse(index_path)
-    return JSONResponse({"message": "Static index.html not found"}, status_code=404)
+    for candidate in (
+        os.path.join(STATIC_DIR, "index.html"),
+        os.path.join(BASE_DIR, "index.html"),
+    ):
+        if os.path.isfile(candidate):
+            return FileResponse(
+                candidate,
+                headers={
+                    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                    "Pragma": "no-cache",
+                    "Expires": "0",
+                },
+            )
+    return JSONResponse({"message": "index.html not found (checked static/index.html and index.html)"}, status_code=404)
 
 
 if __name__ == "__main__":
