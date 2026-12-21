@@ -551,7 +551,7 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-dot" id="statusDot"></span>
-        <span>TIKTOK CMT CHECKER <small style="color:#79c0ff;font-weight:700;font-size:11px;">v2.1</small></span>
+        <span>TIKTOK CMT CHECKER <small style="color:#79c0ff;font-weight:700;font-size:11px;">v2.2</small></span>
       </div>
       <div class="user-badge" id="userBadge">User mục tiêu: (Tự nhận diện)</div>
     </div>
@@ -1495,7 +1495,26 @@
       showToast(`Đã xóa "${target}"`);
     });
 
+    function getTodayVNISO() {
+      const now = new Date();
+      const vnMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (7 * 3600000);
+      const d = new Date(vnMs);
+      const yy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function applyDefaultTodayDate() {
+      const todayISO = getTodayVNISO();
+      state.filterDate = todayISO;
+      state.filterDay = "";
+      $("inpFilterDate").value = todayISO;
+      $("inpFilterDay").value = "";
+    }
+
     loadCookies();
+    applyDefaultTodayDate();
     updateStats();
   </script>
 </body>
