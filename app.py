@@ -178,3 +178,9 @@ def serve_index():
     if os.path.isfile(index_path):
         return FileResponse(index_path)
     return JSONResponse({"message": "Static index.html not found"}, status_code=404)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", "8000"))
+    uvicorn.run("app:app", host="0.0.0.0", port=port)

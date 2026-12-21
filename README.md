@@ -38,4 +38,3 @@ Mở trình duyệt tại `http://localhost:8000` (hoặc `http://<IP-máy-tính
 ## Lưu ý bảo mật & vận hành
 - SessionID / Cookie TikTok được lưu **cục bộ trên trình duyệt của từng điện thoại**, không lưu cứng trên server.
 - Nếu chạy không proxy trên IP datacenter (Render/Railway), TikTok API trực tiếp có thể chặn (403/429); tool sẽ tự động fallback sang Tầng 3–4 (`checkcmt.cc`) hoặc bạn có thể điền Proxy trong mục **Cài đặt**.
-# tiktok
