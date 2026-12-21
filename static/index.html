@@ -551,7 +551,7 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-dot" id="statusDot"></span>
-        <span>TIKTOK CMT CHECKER <small style="color:#79c0ff;font-weight:700;font-size:11px;">v2.2</small></span>
+        <span>TIKTOK CMT CHECKER <small style="color:#79c0ff;font-weight:700;font-size:11px;">v2.3</small></span>
       </div>
       <div class="user-badge" id="userBadge">User mục tiêu: (Tự nhận diện)</div>
     </div>
@@ -725,6 +725,7 @@
 
   <script>
     const COOKIE_STORE_KEY = "tt_cmt_checker_cookies_v1";
+    const SETTINGS_STORE_KEY = "tt_cmt_checker_settings_v1";
     const EXTRACT_RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)?tiktok\.com\/[^\s<>"'\]\)]+/gi;
     const ZERO_WIDTH_RE = /[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g;
 
@@ -1481,6 +1482,7 @@
       saveCookies();
       renderCookieProfiles();
       $("selCookieProfile").value = String(state.cookies.length - 1);
+      saveSettings();
       showToast(`Đã lưu "${name}"`);
     });
     $("btnDelCookie").addEventListener("click", () => {
@@ -1492,6 +1494,7 @@
       saveCookies();
       renderCookieProfiles();
       $("inpCookie").value = "";
+      saveSettings();
       showToast(`Đã xóa "${target}"`);
     });
 
@@ -1513,7 +1516,59 @@
       $("inpFilterDay").value = "";
     }
 
+    const PERSIST_IDS = [
+      "inpHours", "selDepth", "selBatch", "selWorkers",
+      "chkOnlyUser", "chkAutoRetry", "inpKwNick", "inpKwCmt", "inpProxy",
+      "selCmtType", "chkShowCmt", "chkCopyPair", "chkCopyTime", "chkCopyTag",
+      "selCookieProfile", "inpCookie"
+    ];
+
+    function saveSettings() {
+      try {
+        const data = {};
+        for (const id of PERSIST_IDS) {
+          const el = $(id);
+          if (!el) continue;
+          data[id] = el.type === "checkbox" ? !!el.checked : el.value;
+        }
+        localStorage.setItem(SETTINGS_STORE_KEY, JSON.stringify(data));
+      } catch {}
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_STORE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== "object") return;
+        for (const id of PERSIST_IDS) {
+          const el = $(id);
+          if (!el || !(id in data)) continue;
+          if (el.type === "checkbox") {
+            el.checked = !!data[id];
+          } else if (data[id] !== null && data[id] !== undefined) {
+            el.value = String(data[id]);
+          }
+        }
+        state.activeType = $("selCmtType").value || "ALL";
+        state.manualTargetKw = ($("inpKwNick").value || "").trim();
+      } catch {}
+    }
+
+    function bindAutoSaveSettings() {
+      for (const id of PERSIST_IDS) {
+        const el = $(id);
+        if (!el) continue;
+        el.addEventListener("change", saveSettings);
+        if (el.tagName === "INPUT" && (el.type === "text" || el.type === "number")) {
+          el.addEventListener("input", saveSettings);
+        }
+      }
+    }
+
     loadCookies();
+    loadSettings();
+    bindAutoSaveSettings();
     applyDefaultTodayDate();
     updateStats();
   </script>
