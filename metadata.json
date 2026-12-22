@@ -1,0 +1,5 @@
+{
+  "name": "TT Checker",
+  "description": "Kiểm tra comment TikTok đa tầng: giải mã link rút gọn, tra trực tiếp TikTok API & checkcmt.cc",
+  "requestFramePermissions": []
+}
